@@ -15,7 +15,7 @@ echo "✅ AdGuard Home iniciado na porta 53/8080."
 tmux new-session -d -s caddy
 tmux send-keys -t caddy "su" C-m
 sleep 1
-tmux send-keys -t caddy "HOME=/data/data/com.termux/files/home /data/data/com.termux/files/usr/bin/caddy run --config $REPO/config/Caddyfile" C-m
+tmux send-keys -t caddy "set -a; . $REPO/.env; set +a; HOME=/data/data/com.termux/files/home SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem /data/data/com.termux/files/home/.local/bin/caddy run --config $REPO/config/Caddyfile" C-m
 echo "✅ Caddy (Proxy) iniciado na porta 80."
 
 # 3. Monitor de Hardware
@@ -37,5 +37,10 @@ echo "✅ 9Router iniciado na porta 20128."
 tmux new-session -d -s camera
 tmux send-keys -t camera "python3 $REPO/services/xmeye-watch.py" C-m
 echo "✅ Câmera XMeye monitorando movimento."
+
+# 7. Hub de Câmeras (go2rtc + WebApp)
+tmux new-session -d -s camhub
+tmux send-keys -t camhub "python3 $REPO/services/cam-hub.py" C-m
+echo "✅ Hub de Câmeras iniciado na porta 8090."
 
 echo "🎉 Todos os serviços iniciados! Use 'tmux ls' para conferir."

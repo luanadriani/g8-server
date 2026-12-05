@@ -8,8 +8,10 @@ killall ttyd 2>/dev/null
 pkill -f node-red 2>/dev/null
 pkill -f 9router 2>/dev/null
 pkill -f xmeye-watch.py 2>/dev/null
+pkill -f cam-hub.py 2>/dev/null
+killall go2rtc 2>/dev/null
 
-for s in adguard caddy monitor nodered 9router camera; do
+for s in adguard caddy monitor nodered 9router camera camhub; do
     tmux kill-session -t "$s" 2>/dev/null
 done
 
