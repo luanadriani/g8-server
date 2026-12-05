@@ -278,9 +278,12 @@ def get_conversations_state():
 
     for cid, item in summaries.items():
         meta = item.get("trajectoryMetadata") or {}
+        db_info = db_map.get(cid, {})
         parent_id = meta.get("rootConversationId") or meta.get("parentConversationId") or ""
         depth = int(meta.get("nestingDepth") or 0)
-        st = normalize_status(item.get("status"), killed=bool(item.get("killed")))
+        nfi = bool(item.get("notFullyIdle") or meta.get("notFullyIdle") or db_info.get("not_fully_idle"))
+        base_st = normalize_status(item.get("status"), killed=bool(item.get("killed")))
+        st = normalize_status(item.get("status"), killed=bool(item.get("killed")), not_fully_idle=nfi)
 
         if depth > 0 or (parent_id and parent_id != cid):
             if st == "running" and parent_id:
@@ -288,8 +291,6 @@ def get_conversations_state():
                 role = spec.get("role") or spec.get("typeName") or (meta.get("agentScript") or {}).get("name") or "Subagente"
                 active_subagents[parent_id] = str(role)[:32]
             continue
-
-        db_info = db_map.get(cid, {})
         ws = ""
         ws_list = item.get("workspaces") or meta.get("workspaces") or []
         if ws_list and isinstance(ws_list[0], dict):
@@ -307,7 +308,7 @@ def get_conversations_state():
             "workspace": ws,
             "state": st,
             "updated_ts": ts,
-            "subagent": "",
+            "subagent": "Em background" if (nfi and base_st != "running") else "",
         }
 
     if not top_convs:
@@ -318,7 +319,7 @@ def get_conversations_state():
                 "id": cid,
                 "title": (info["title"] or "Conversa sem título")[:62],
                 "workspace": info["workspace"],
-                "state": "done" if not info["killed"] else "cancelled",
+                "state": normalize_status(info["status"], killed=info["killed"], not_fully_idle=info["not_fully_idle"]),
                 "updated_ts": info["updated_ts"],
                 "subagent": "",
             }
