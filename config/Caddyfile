@@ -1,0 +1,15 @@
+http://adguard.g8 {
+    reverse_proxy 127.0.0.1:8080
+}
+
+http://monitor.g8 {
+    reverse_proxy 127.0.0.1:8081
+}
+
+http://automacao.g8 {
+    reverse_proxy localhost:1880
+}
+
+http://9router.g8 {
+    reverse_proxy localhost:20128
+}
