@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync Antigravity status to Moto G8 dashboard
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/ag-dash-sync.py --daemon
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

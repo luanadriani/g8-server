@@ -36,3 +36,15 @@ Infraestrutura self-hosted rodando em um Moto G8 Power (root + Termux + tmux).
     ln -sf ~/g8-server/scripts/parar.sh ~/parar.sh
 
 3. Inicie o servidor com `~/iniciar.sh` e confira com `tmux ls`.
+
+## Cliente Desktop (Antigravity Sync)
+
+Serviço `systemd` de usuário no Linux (`desktop/`) que coleta status, tarefas e cotas do Antigravity e envia para `http://automacao.g8/api/dash`.
+
+- `desktop/ag-dash-sync.py` — daemon Python (linkado em `~/.local/bin/ag-dash-sync.py`)
+- `desktop/ag-dash.service` — unit `systemd` (linkado em `~/.config/systemd/user/ag-dash.service`)
+- `desktop/install.sh` — cria os symlinks e ativa o serviço automaticamente
+
+Para instalar em uma máquina Linux:
+
+    ./desktop/install.sh
