@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 import base64
+import concurrent.futures
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 
 HOME = "/data/data/com.termux/files/home"
 REPO = os.path.join(HOME, "g8-server")
@@ -14,10 +18,14 @@ ENV_PATH = os.path.join(REPO, ".env")
 CADDYFILE = os.path.join(REPO, "config", "Caddyfile")
 CADDY_BIN = os.path.join(HOME, ".local", "bin", "caddy")
 CERT_FILE = "/data/data/com.termux/files/usr/etc/tls/cert.pem"
+TMP_DIR = os.environ.get("TMPDIR", "/data/data/com.termux/files/usr/tmp")
+CLIP_CACHE_DIR = os.path.join(TMP_DIR, "cam_clips")
 
 BASE_ENV = os.environ.copy()
 BASE_ENV["PATH"] = "/data/data/com.termux/files/usr/bin:/system/bin:/system/xbin:" + BASE_ENV.get("PATH", "")
 BASE_ENV["HOME"] = HOME
+
+SECRET_HINTS = ("PWD", "PASS", "TOKEN", "SECRET", "KEY")
 
 SERVICES = {
     "adguard": {
@@ -236,14 +244,10 @@ def list_caddy():
     if not os.path.exists(CADDYFILE):
         return []
     txt = open(CADDYFILE, encoding="utf-8").read()
-    out = []
-    for b in parse_caddy_blocks(txt):
-        out.append({
-            "header": b["header"],
-            "target": b["target"],
-            "protected": b["protected"],
-        })
-    return out
+    return [
+        {"header": b["header"], "target": b["target"], "protected": b["protected"]}
+        for b in parse_caddy_blocks(txt)
+    ]
 
 
 def validate_and_apply_caddy(new_text):
@@ -307,7 +311,214 @@ def caddy_del(header):
     return {"ok": ok, "message": f"Rota {header} removida. {msg}" if ok else None, "error": None if ok else msg}
 
 
-def read_sys_stats():
+def parse_network(ip_out):
+    local_ip = None
+    tailscale_ip = None
+    for line in (ip_out or "").splitlines():
+        m = re.search(r"^\d+:\s+(\S+)\s+inet\s+(\d+\.\d+\.\d+\.\d+)/", line.strip())
+        if not m:
+            continue
+        iface, ip = m.group(1), m.group(2)
+        if ip.startswith("127."):
+            continue
+        if re.match(r"^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.", ip):
+            tailscale_ip = ip
+        elif iface.startswith("wlan") or local_ip is None:
+            local_ip = ip
+    return {
+        "local_ip": local_ip or "--",
+        "tailscale_ip": tailscale_ip,
+        "tailscale_online": bool(tailscale_ip),
+    }
+
+
+def parse_top_procs(ps_out, limit=5):
+    procs = []
+    for line in (ps_out or "").splitlines():
+        toks = line.strip().split(None, 3)
+        if len(toks) < 3 or not toks[0].isdigit() or not toks[1].isdigit():
+            continue
+        pid = int(toks[0])
+        rss_kb = int(toks[1])
+        if rss_kb <= 0:
+            continue
+        if len(toks) >= 4:
+            cpu = toks[2]
+            name = toks[3]
+        else:
+            cpu = "--"
+            name = toks[2]
+        if name.startswith("ps"):
+            continue
+        procs.append({
+            "pid": pid,
+            "ram_mb": round(rss_kb / 1024.0, 1),
+            "cpu": cpu,
+            "name": name[:42],
+        })
+    procs.sort(key=lambda x: x["ram_mb"], reverse=True)
+    return procs[:limit]
+
+
+def check_cameras():
+    e = load_dotenv()
+    cams = [
+        ("Rua",        e.get("CAM_IP")),
+        ("Lavanderia", e.get("CAM_LAVANDERIA_IP")),
+        ("Corredor",   e.get("CAM_CORREDOR_IP")),
+        ("Fundo",      e.get("CAM_FUNDO_IP")),
+    ]
+    cams = [(n, ip) for n, ip in cams if ip]
+
+    def probe(item):
+        name, ip = item
+        t0 = time.monotonic()
+        try:
+            s = socket.create_connection((ip, 34567), timeout=0.8)
+            s.close()
+            ms = round((time.monotonic() - t0) * 1000)
+            return {"name": name, "ip": ip, "online": True, "ms": ms}
+        except Exception:
+            return {"name": name, "ip": ip, "online": False, "ms": None}
+
+    if not cams:
+        return []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(cams)) as ex:
+        return list(ex.map(probe, cams))
+
+
+def read_cache_info():
+    files = 0
+    total = 0
+    if os.path.isdir(CLIP_CACHE_DIR):
+        for fn in os.listdir(CLIP_CACHE_DIR):
+            p = os.path.join(CLIP_CACHE_DIR, fn)
+            if os.path.isfile(p):
+                files += 1
+                try:
+                    total += os.path.getsize(p)
+                except OSError:
+                    pass
+    return {"files": files, "size_mb": round(total / (1024 * 1024), 1)}
+
+
+def clear_cache():
+    removed = 0
+    freed = 0
+    if os.path.isdir(CLIP_CACHE_DIR):
+        for fn in os.listdir(CLIP_CACHE_DIR):
+            p = os.path.join(CLIP_CACHE_DIR, fn)
+            if os.path.isfile(p):
+                try:
+                    freed += os.path.getsize(p)
+                    os.remove(p)
+                    removed += 1
+                except OSError:
+                    pass
+    mb = round(freed / (1024 * 1024), 1)
+    return {"ok": True, "message": f"Cache limpo: {removed} arquivo(s) removidos ({mb} MB liberados)."}
+
+
+def duckdns_update():
+    e = load_dotenv()
+    domain = (e.get("DUCKDNS_DOMAIN") or "").strip()
+    token = (e.get("DUCKDNS_TOKEN") or "").strip()
+    if not domain or not token:
+        return {"ok": False, "error": "DUCKDNS_DOMAIN ou DUCKDNS_TOKEN não configurados no .env."}
+    sub = re.sub(r"\.duckdns\.org$", "", domain, flags=re.I)
+
+    r_ip = run_sh('su -c "ip -4 -o addr show 2>/dev/null"', timeout=4)
+    net = parse_network(r_ip.stdout)
+    target_ip = net.get("tailscale_ip") or ""
+
+    qs = urllib.parse.urlencode({"domains": sub, "token": token, "ip": target_ip})
+    url = f"https://www.duckdns.org/update?{qs}"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            body = resp.read().decode("utf-8", errors="ignore").strip()
+        if body.upper() == "OK":
+            destino = f"IP VPN {target_ip}" if target_ip else "IP público automático"
+            return {"ok": True, "message": f"DuckDNS ({domain}) atualizado para {destino}!"}
+        return {"ok": False, "error": f"DuckDNS retornou: {body}"}
+    except Exception as ex:
+        return {"ok": False, "error": f"Falha ao atualizar DuckDNS: {ex}"}
+
+
+def is_secret_key(key):
+    ku = (key or "").upper()
+    return any(h in ku for h in SECRET_HINTS)
+
+
+def env_get():
+    items = []
+    if os.path.exists(ENV_PATH):
+        for line in open(ENV_PATH, encoding="utf-8"):
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            items.append({"key": k, "value": v, "secret": is_secret_key(k)})
+    return {"ok": True, "items": items}
+
+
+def env_set(items):
+    if not isinstance(items, list):
+        return {"ok": False, "error": "Lista de variáveis inválida."}
+
+    clean = []
+    seen = set()
+    for it in items:
+        k = str(it.get("key", "")).strip()
+        v = str(it.get("value", "")).replace("\n", "").replace("\r", "")
+        if not k:
+            continue
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
+            return {"ok": False, "error": f"Nome de variável inválido: {k}"}
+        if k in seen:
+            return {"ok": False, "error": f"Variável duplicada: {k}"}
+        seen.add(k)
+        clean.append((k, v))
+
+    new_map = dict(clean)
+    if os.path.exists(ENV_PATH):
+        bak = ENV_PATH + ".bak"
+        shutil.copy2(ENV_PATH, bak)
+        try:
+            os.chmod(bak, 0o600)
+        except OSError:
+            pass
+        orig_lines = open(ENV_PATH, encoding="utf-8").read().splitlines()
+    else:
+        orig_lines = []
+
+    out_lines = []
+    written = set()
+    for line in orig_lines:
+        s = line.strip()
+        if not s or s.startswith("#") or "=" not in s:
+            out_lines.append(line)
+            continue
+        k = s.split("=", 1)[0].strip()
+        if k in new_map:
+            out_lines.append(f"{k}={new_map[k]}")
+            written.add(k)
+
+    for k, v in clean:
+        if k not in written:
+            out_lines.append(f"{k}={v}")
+
+    with open(ENV_PATH, "w", encoding="utf-8") as f:
+        f.write("\n".join(out_lines) + "\n")
+    try:
+        os.chmod(ENV_PATH, 0o600)
+    except OSError:
+        pass
+    return {"ok": True, "message": f".env salvo ({len(clean)} variáveis, backup em .env.bak). Reinicie os serviços afetados."}
+
+
+def read_sys_and_host():
     mem_pct = None
     try:
         mi = {}
@@ -321,15 +532,20 @@ def read_sys_stats():
         pass
 
     load, uptime_str, bat, temp = "--", "--", None, None
+    network = {"local_ip": "--", "tailscale_ip": None, "tailscale_online": False}
+    top_procs = []
+
     try:
         su_cmd = (
             "cat /proc/loadavg 2>/dev/null; echo ===SEP===; "
             "cat /proc/uptime 2>/dev/null; echo ===SEP===; "
             "cat /sys/class/power_supply/battery/capacity 2>/dev/null; echo ===SEP===; "
             "cat /sys/class/power_supply/battery/temp 2>/dev/null; echo ===SEP===; "
-            "dumpsys battery 2>/dev/null"
+            "dumpsys battery 2>/dev/null; echo ===SEP===; "
+            "ip -4 -o addr show 2>/dev/null; echo ===SEP===; "
+            "ps -A -o PID,RSS,PCPU,NAME 2>/dev/null || ps -eo pid,rss,pcpu,comm 2>/dev/null"
         )
-        r = run_sh(f'su -c "{su_cmd}"', timeout=5)
+        r = run_sh(f'su -c "{su_cmd}"', timeout=6)
         parts = r.stdout.split("===SEP===")
         if len(parts) >= 1 and parts[0].strip():
             load = parts[0].strip().split()[0]
@@ -353,6 +569,10 @@ def read_sys_stats():
                 m = re.search(r"temperature:\s*(-?\d+)", dump)
                 if m:
                     temp = round(int(m.group(1)) / 10.0, 1)
+        if len(parts) >= 6:
+            network = parse_network(parts[5])
+        if len(parts) >= 7:
+            top_procs = parse_top_procs(parts[6], limit=5)
     except Exception:
         pass
 
@@ -374,7 +594,7 @@ def read_sys_stats():
     except Exception:
         pass
 
-    return {
+    sys_info = {
         "mem": mem_pct,
         "load": load,
         "uptime": uptime_str,
@@ -384,22 +604,31 @@ def read_sys_stats():
         "disk_pct": disk_pct,
         "git": git_info,
     }
+    e = load_dotenv()
+    network["duckdns_domain"] = e.get("DUCKDNS_DOMAIN", "")
+    return sys_info, network, top_procs
 
 
 def get_status():
     active = tmux_sessions()
-    svcs = []
-    for k, v in SERVICES.items():
-        svcs.append({
+    svcs = [
+        {
             "id": k,
             "label": v["label"],
             "desc": v["desc"],
             "running": k in active,
             "allow_stop": v["allow_stop"],
-        })
+        }
+        for k, v in SERVICES.items()
+    ]
+    sys_info, network, top_procs = read_sys_and_host()
     return {
         "ok": True,
-        "system": read_sys_stats(),
+        "system": sys_info,
+        "network": network,
+        "cameras": check_cameras(),
+        "top_procs": top_procs,
+        "cache": read_cache_info(),
         "services": svcs,
         "caddy": list_caddy(),
     }
@@ -417,6 +646,14 @@ def handle_rpc(payload):
         return caddy_add(payload.get("host", ""), payload.get("target", ""))
     if act == "caddy_del":
         return caddy_del(payload.get("header", ""))
+    if act == "duckdns_update":
+        return duckdns_update()
+    if act == "clear_cache":
+        return clear_cache()
+    if act == "env_get":
+        return env_get()
+    if act == "env_set":
+        return env_set(payload.get("items", []))
     if act == "git_pull":
         r = run_sh(f"git -C {REPO} pull --ff-only 2>&1", timeout=20)
         return {"ok": r.returncode == 0, "message": (r.stdout or r.stderr).strip() or "Atualizado."}
