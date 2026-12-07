@@ -126,7 +126,40 @@ class CameraClient:
         return None
 
 
+
+import importlib.util as _ilu
+import threading as _th
+
+_CAT_MOD = None
+def _get_catalog():
+    global _CAT_MOD
+    if _CAT_MOD is None:
+        cp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cam-catalog.py")
+        sp = _ilu.spec_from_file_location("cam_catalog_mod", cp)
+        mod = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        _CAT_MOD = mod
+    return _CAT_MOD
+
+def _catalog_async(cam_name, img_bytes, ev_label):
+    if not img_bytes:
+        return
+    try:
+        _get_catalog().record_event(cam_name, img_bytes, event_label=ev_label)
+    except Exception as e:
+        print("Catalog error:", e)
+
 def push_camera_state(motion, event_label=""):
+    if motion:
+        _raw = None
+        try:
+            if os.path.exists(SNAP_PATH):
+                with open(SNAP_PATH, "rb") as _f:
+                    _raw = _f.read()
+        except Exception:
+            pass
+        if _raw:
+            _th.Thread(target=_catalog_async, args=("rua", _raw, event_label or "Motion"), daemon=True).start()
     body = json.dumps({
         "camera": {
             "motion": bool(motion),

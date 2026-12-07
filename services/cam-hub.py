@@ -408,6 +408,21 @@ def fetch_clip_mp4(cam, file_name, start_time, end_time):
         return mp4_path
 
 
+
+import importlib.util as _ilu
+import urllib.parse as _up
+
+_CAT_MOD = None
+def _get_catalog():
+    global _CAT_MOD
+    if _CAT_MOD is None:
+        cp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cam-catalog.py")
+        sp = _ilu.spec_from_file_location("cam_hub_catalog", cp)
+        mod = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        _CAT_MOD = mod
+    return _CAT_MOD
+
 def write_go2rtc_config():
     os.makedirs(TMP_DIR, exist_ok=True)
     lines = [
@@ -504,6 +519,26 @@ INDEX_HTML = """<!doctype html>
   .clip-btn { flex-direction:column; align-items:flex-start; gap:2px; padding:8px 10px; text-align:left; }
   .clip-btn small { color:var(--muted); font-size:11px; }
   .clip-btn.active { background:#0c4a6e; border-color:var(--acc); }
+
+  .ev-modal { position:fixed; inset:0; background:rgba(4,7,14,.88); display:none; align-items:center; justify-content:center; padding:12px; z-index:90; }
+  .ev-modal.open { display:flex; }
+  .ev-box { background:#0C1220; border:1px solid #1E293B; border-radius:14px; width:100%; max-width:960px; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; color:#F8FAFC; }
+  .ev-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-bottom:1px solid #1E293B; }
+  .ev-filters { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:10px 14px; border-bottom:1px solid #1E293B; background:#090E1A; }
+  .ev-chip { background:#131C31; color:#CBD5E1; border:1px solid #23304D; border-radius:99px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+  .ev-chip.active { background:rgba(56,189,248,.18); border-color:#38BDF8; color:#7DD3FC; }
+  .ev-sel { background:#131C31; color:#F8FAFC; border:1px solid #23304D; border-radius:8px; padding:5px 9px; font-size:12px; margin-left:auto; }
+  .ev-grid { padding:12px 14px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; }
+  .ev-card { background:#11192B; border:1px solid #1E293B; border-radius:11px; overflow:hidden; display:flex; flex-direction:column; }
+  .ev-card img { width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; cursor:zoom-in; display:block; }
+  .ev-meta { padding:8px 10px; display:flex; flex-direction:column; gap:4px; }
+  .ev-top { display:flex; justify-content:space-between; font-size:11px; color:#94A3B8; font-family:monospace; }
+  .ev-cam { text-transform:uppercase; font-weight:700; color:#7DD3FC; }
+  .ev-sum { font-size:12.5px; font-weight:700; color:#F8FAFC; }
+  .ev-empty { grid-column:1/-1; text-align:center; color:#94A3B8; padding:32px 10px; font-size:13px; }
+  .ev-zoom { position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; align-items:center; justify-content:center; padding:14px; z-index:110; cursor:zoom-out; }
+  .ev-zoom.open { display:flex; }
+  .ev-zoom img { max-width:96vw; max-height:92vh; border-radius:10px; border:1px solid #334155; }
 </style>
 </head>
 <body>
@@ -792,7 +827,105 @@ document.getElementById('btn-reload').onclick = () => {
 };
 
 init();
+
+let evTag = '';
+function _fmtTs(ts) {
+  const d = new Date(ts * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function openEvents() {
+  document.getElementById('ev-modal').classList.add('open');
+  loadEvents();
+}
+function closeEvents() {
+  document.getElementById('ev-modal').classList.remove('open');
+}
+function setEvTag(btn, tag) {
+  evTag = tag;
+  document.querySelectorAll('.ev-chip').forEach(b => b.classList.toggle('active', b === btn));
+  loadEvents();
+}
+function zoomEv(url) {
+  document.getElementById('ev-zoom-img').src = url;
+  document.getElementById('ev-zoom').classList.add('open');
+}
+async function loadEvents() {
+  const grid = document.getElementById('ev-grid');
+  grid.innerHTML = '<div class="ev-empty">Carregando eventos...</div>';
+  const cam = document.getElementById('ev-cam').value;
+  const qs = new URLSearchParams({ limit: '60' });
+  if (evTag) qs.set('tag', evTag);
+  if (cam) qs.set('camera', cam);
+  try {
+    const r = await fetch('/api/events?' + qs.toString()).then(x => x.json());
+    const list = (r && r.events) || [];
+    if (!list.length) {
+      grid.innerHTML = '<div class="ev-empty">Nenhum evento encontrado com esse filtro.</div>';
+      return;
+    }
+    grid.innerHTML = list.map(ev => `
+      <div class="ev-card">
+        <img src="${ev.thumb_url}" loading="lazy" onclick="zoomEv('${ev.thumb_url}')" alt="">
+        <div class="ev-meta">
+          <div class="ev-top">
+            <span class="ev-cam">${ev.camera}</span>
+            <span>${_fmtTs(ev.ts)}</span>
+          </div>
+          <div class="ev-sum">${ev.summary}</div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    grid.innerHTML = `<div class="ev-empty">Erro ao carregar eventos: ${e.message}</div>`;
+  }
+}
+(function mountEvBtn() {
+  const hdr = document.querySelector('header') || document.body;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = '🕒 Eventos';
+  btn.onclick = openEvents;
+  const firstBtn = hdr.querySelector('button');
+  if (firstBtn && firstBtn.parentElement) {
+    firstBtn.parentElement.insertBefore(btn, firstBtn);
+  } else {
+    hdr.appendChild(btn);
+  }
+})();
 </script>
+
+<div class="ev-modal" id="ev-modal">
+  <div class="ev-box">
+    <div class="ev-hdr">
+      <strong>🕒 Catálogo de Eventos (IA Local)</strong>
+      <div style="display:flex;gap:8px">
+        <button type="button" onclick="loadEvents()">↻ Atualizar</button>
+        <button type="button" onclick="closeEvents()">✕</button>
+      </div>
+    </div>
+    <div class="ev-filters">
+      <button type="button" class="ev-chip active" data-tag="" onclick="setEvTag(this,'')">Todos</button>
+      <button type="button" class="ev-chip" data-tag="pessoa" onclick="setEvTag(this,'pessoa')">👤 Pessoa</button>
+      <button type="button" class="ev-chip" data-tag="carro" onclick="setEvTag(this,'carro')">🚗 Carro</button>
+      <button type="button" class="ev-chip" data-tag="moto" onclick="setEvTag(this,'moto')">🏍️ Moto</button>
+      <button type="button" class="ev-chip" data-tag="caminhao" onclick="setEvTag(this,'caminhao')">🚚 Caminhão</button>
+      <button type="button" class="ev-chip" data-tag="gato" onclick="setEvTag(this,'gato')">🐱 Gato</button>
+      <button type="button" class="ev-chip" data-tag="cachorro" onclick="setEvTag(this,'cachorro')">🐶 Cachorro</button>
+      <select class="ev-sel" id="ev-cam" onchange="loadEvents()">
+        <option value="">Todas câmeras</option>
+        <option value="rua">Rua</option>
+        <option value="lavanderia">Lavanderia</option>
+        <option value="corredor">Corredor</option>
+        <option value="fundo">Fundo</option>
+      </select>
+    </div>
+    <div class="ev-grid" id="ev-grid"></div>
+  </div>
+</div>
+<div class="ev-zoom" id="ev-zoom" onclick="this.classList.remove('open')">
+  <img id="ev-zoom-img" src="" alt="Evento">
+</div>
 </body>
 </html>
 """
@@ -859,6 +992,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "image/svg+xml", ICON_SVG)
         if parsed.path == "/sw.js":
             return self._send(200, "application/javascript", SW_JS)
+        if parsed.path == "/api/events":
+            try:
+                q = _up.parse_qs(parsed.query)
+                cam = (q.get("camera") or [""])[0]
+                tag = (q.get("tag") or [""])[0]
+                lim = int((q.get("limit") or ["60"])[0])
+                evs = _get_catalog().query_events(camera=cam, tag=tag, limit=lim)
+                return self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "events": evs}, ensure_ascii=False).encode("utf-8"))
+            except Exception as e:
+                return self._send(500, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(e)}).encode("utf-8"))
+        if parsed.path.startswith("/api/events/thumb/"):
+            try:
+                ev_id = int(parsed.path.rsplit("/", 1)[-1])
+                tp = _get_catalog().get_thumb_path(ev_id)
+                if not tp:
+                    return self._send(404, "text/plain", b"not found")
+                with open(tp, "rb") as f:
+                    return self._send(200, "image/jpeg", f.read())
+            except Exception:
+                return self._send(404, "text/plain", b"not found")
         if parsed.path == "/api/cams":
             data = [{"id": c["id"], "name": c["name"]} for c in CAMS.values()]
             return self._send(200, "application/json", json.dumps(data))
