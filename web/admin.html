@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G8 Server • Admin</title>
+<style>
+  :root {
+    --bg:#060911; --card:#0C1220; --box:#11192B; --border:#1E293B;
+    --txt:#F8FAFC; --muted:#94A3B8; --acc:#38BDF8; --ok:#22C55E; --warn:#F59E0B; --err:#EF4444;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,sans-serif; padding:14px; max-width:1100px; margin:0 auto; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  h1 { font-size:18px; font-weight:800; letter-spacing:.5px; display:flex; align-items:center; gap:8px; }
+  .nav { display:flex; gap:8px; flex-wrap:wrap; }
+  button, a.btn {
+    background:#131C31; color:var(--txt); border:1px solid #23304D; border-radius:9px;
+    padding:7px 12px; font-size:12.5px; font-weight:600; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; text-decoration:none;
+  }
+  button:hover, a.btn:hover { border-color:var(--acc); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.ok { background:rgba(34,197,94,.16); border-color:rgba(34,197,94,.5); color:#4ADE80; }
+  button.warn { background:rgba(245,158,11,.15); border-color:rgba(245,158,11,.45); color:#FBBF24; }
+  button.err { background:rgba(239,68,68,.15); border-color:rgba(239,68,68,.45); color:#FCA5A5; }
+  button.acc { background:rgba(56,189,248,.16); border-color:rgba(56,189,248,.5); color:#7DD3FC; }
+
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:14px; }
+  .card-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+  .card-title { font-size:12px; font-weight:800; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
+
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
+  .stat { background:var(--box); border:1px solid var(--border); border-radius:12px; padding:10px; }
+  .stat-k { font-size:10px; color:var(--muted); font-weight:700; letter-spacing:.8px; }
+  .stat-v { font-size:18px; font-weight:800; font-family:monospace; margin-top:3px; }
+  .sys-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+  .git-pill { font-size:11.5px; color:var(--muted); font-family:monospace; background:var(--box); border:1px solid var(--border); padding:5px 10px; border-radius:8px; }
+
+  .svc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; }
+  .svc { background:var(--box); border:1px solid var(--border); border-radius:12px; padding:11px 12px; display:flex; flex-direction:column; gap:10px; }
+  .svc-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .svc-name { font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .svc-desc { font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--err); flex-shrink:0; }
+  .dot.on { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .tag { font-size:10px; font-family:monospace; font-weight:800; padding:3px 7px; border-radius:6px; }
+  .tag.on { background:rgba(34,197,94,.16); color:#4ADE80; }
+  .tag.off { background:rgba(239,68,68,.16); color:#F87171; }
+  .svc-btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .svc-btns button { padding:5px 9px; font-size:12px; }
+
+  .route-list { display:flex; flex-direction:column; gap:7px; margin-bottom:12px; }
+  .route-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:9px 12px; }
+  .route-info { font-family:monospace; font-size:13px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .route-info a { color:var(--acc); text-decoration:none; font-weight:700; }
+  .route-arrow { color:var(--muted); }
+  .prot { font-size:10px; font-family:monospace; background:#1E293B; color:var(--muted); padding:2px 7px; border-radius:99px; }
+
+  .add-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input {
+    background:var(--box); color:var(--txt); border:1px solid #23304D; border-radius:9px;
+    padding:8px 10px; font-size:13px; font-family:monospace; flex:1; min-width:160px;
+  }
+  input:focus { outline:none; border-color:var(--acc); }
+
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; padding:12px; z-index:50; }
+  .modal.open { display:flex; }
+  .mbox { background:var(--card); border:1px solid var(--border); border-radius:14px; width:100%; max-width:820px; max-height:85vh; display:flex; flex-direction:column; overflow:hidden; }
+  .mhdr { display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--border); }
+  pre { padding:12px 14px; overflow:auto; font-size:12px; line-height:1.45; color:#CBD5E1; background:#070B14; flex:1; white-space:pre-wrap; word-break:break-word; }
+
+  #toast {
+    position:fixed; bottom:16px; right:16px; background:#0F172A; border:1px solid var(--acc);
+    color:var(--txt); padding:10px 14px; border-radius:10px; font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.5); opacity:0; pointer-events:none; transition:opacity .2s; z-index:100; max-width:90vw;
+  }
+  #toast.show { opacity:1; }
+  #toast.err { border-color:var(--err); color:#FCA5A5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙️ G8 SERVER • ADMIN</h1>
+  <div class="nav">
+    <a class="btn" href="/dash">📊 Dashboard</a>
+    <button class="acc" id="btn-refresh">↻ Atualizar</button>
+  </div>
+</header>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Hardware & Manutenção</span>
+    <span class="git-pill" id="git-info">git: --</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-k">RAM USADA</div><div class="stat-v" style="color:#38BDF8" id="s-mem">--%</div></div>
+    <div class="stat"><div class="stat-k">CPU LOAD</div><div class="stat-v" style="color:#A78BFA" id="s-load">--</div></div>
+    <div class="stat"><div class="stat-k">BATERIA</div><div class="stat-v" style="color:#34D399" id="s-bat">--%</div></div>
+    <div class="stat"><div class="stat-k">TEMP</div><div class="stat-v" style="color:#FBBF24" id="s-temp">--°C</div></div>
+    <div class="stat"><div class="stat-k">DISCO LIVRE</div><div class="stat-v" style="color:#E2E8F0" id="s-disk">-- GB</div></div>
+    <div class="stat"><div class="stat-k">UPTIME</div><div class="stat-v" style="color:#94A3B8;font-size:15px" id="s-up">--</div></div>
+  </div>
+  <div class="sys-actions">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="doAction({action:'git_pull'})">⬇ Git Pull</button>
+      <button onclick="doAction({action:'screen_wake'})">☀️ Acordar Tela</button>
+      <button onclick="doAction({action:'screen_sleep'})">🌙 Apagar Tela</button>
+    </div>
+    <button class="err" onclick="confirmReboot()">🔄 Reiniciar Moto G8</button>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Serviços (tmux)</span>
+    <span style="font-size:11.5px;color:var(--muted)" id="svc-count">--</span>
+  </div>
+  <div class="svc-grid" id="svc-grid"></div>
+</section>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Rotas do Caddy (Caddyfile)</span>
+    <span style="font-size:11.5px;color:var(--muted)">Validação + backup automático</span>
+  </div>
+  <div class="route-list" id="route-list"></div>
+  <form class="add-form" id="caddy-form">
+    <input id="in-host" placeholder="subdominio.g8 (ex.: ponto.g8)" required>
+    <input id="in-target" placeholder="destino (ex.: 127.0.0.1:3333)" required>
+    <button type="submit" class="ok">+ Adicionar Rota</button>
+  </form>
+</section>
+
+<div class="modal" id="log-modal">
+  <div class="mbox">
+    <div class="mhdr">
+      <strong id="log-title">Logs</strong>
+      <div style="display:flex;gap:8px">
+        <button onclick="reloadLogs()">↻ Atualizar</button>
+        <button onclick="closeLogs()">✕</button>
+      </div>
+    </div>
+    <pre id="log-body">Carregando...</pre>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let toastTimer = null;
+let currentLogSvc = null;
+
+function toast(msg, isErr=false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = isErr ? 'show err' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 4000);
+}
+
+async function loadStatus() {
+  try {
+    const r = await fetch('/api/ctl/status').then(x => x.json());
+    if (!r.ok) throw new Error(r.error || 'Falha ao consultar status');
+
+    const s = r.system || {};
+    document.getElementById('s-mem').textContent = (s.mem ?? '--') + '%';
+    document.getElementById('s-load').textContent = s.load ?? '--';
+    document.getElementById('s-bat').textContent = (s.bat ?? '--') + '%';
+    document.getElementById('s-temp').textContent = (s.temp ?? '--') + '°C';
+    document.getElementById('s-disk').textContent = s.disk_free_gb != null ? `${s.disk_free_gb} GB` : '--';
+    document.getElementById('s-up').textContent = s.uptime ?? '--';
+    document.getElementById('git-info').textContent = 'git: ' + (s.git || '--');
+
+    const svcs = r.services || [];
+    const onCount = svcs.filter(x => x.running).length;
+    document.getElementById('svc-count').textContent = `${onCount}/${svcs.length} online`;
+
+    const grid = document.getElementById('svc-grid');
+    grid.innerHTML = svcs.map(sv => `
+      <div class="svc">
+        <div class="svc-top">
+          <div>
+            <div class="svc-name"><span class="dot ${sv.running ? 'on' : ''}"></span>${sv.label}</div>
+            <div class="svc-desc">${sv.desc}</div>
+          </div>
+          <span class="tag ${sv.running ? 'on' : 'off'}">${sv.running ? 'ONLINE' : 'PARADO'}</span>
+        </div>
+        <div class="svc-btns">
+          ${!sv.running ? `<button class="ok" onclick="svcOp('${sv.id}','start')">▶ Iniciar</button>` : ''}
+          <button class="warn" onclick="svcOp('${sv.id}','restart')">↻ Reiniciar</button>
+          ${sv.running && sv.allow_stop ? `<button class="err" onclick="svcOp('${sv.id}','stop')">■ Parar</button>` : ''}
+          <button onclick="openLogs('${sv.id}','${sv.label}')">📄 Logs</button>
+        </div>
+      </div>
+    `).join('');
+
+    const rlist = document.getElementById('route-list');
+    rlist.innerHTML = (r.caddy || []).map(rt => {
+      const link = rt.header.startsWith('http') ? `<a href="${rt.header}" target="_blank">${rt.header}</a>` : `<strong>${rt.header}</strong>`;
+      return `
+        <div class="route-row">
+          <div class="route-info">
+            ${link}
+            <span class="route-arrow">→</span>
+            <span>${rt.target || '(custom)'}</span>
+          </div>
+          <div>
+            ${rt.protected
+              ? '<span class="prot">PROTEGIDO</span>'
+              : `<button class="err" onclick="delRoute('${rt.header.replace(/'/g,"\\'")}')">Remover</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    toast('Erro ao carregar: ' + e.message, true);
+  }
+}
+
+async function doAction(payload, reloadDelay=1200) {
+  try {
+    const r = await fetch('/api/ctl/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).then(x => x.json());
+    if (!r.ok) {
+      toast(r.error || 'Ação falhou', true);
+      return false;
+    }
+    toast(r.message || 'Feito!');
+    setTimeout(loadStatus, reloadDelay);
+    return true;
+  } catch (e) {
+    toast('Conexão reiniciando ou erro: ' + e.message, true);
+    setTimeout(loadStatus, 3000);
+    return false;
+  }
+}
+
+function svcOp(id, op) {
+  if (id === 'caddy' && op === 'stop' && !confirm('Parar o Caddy derruba os domínios .g8 até iniciar de novo. Continuar?')) return;
+  if (id === 'nodered' && !confirm('Reiniciar o Node-RED desconecta o painel por ~3 segundos. Continuar?')) return;
+  const delay = (id === 'caddy' || id === 'nodered') ? 3200 : 1200;
+  doAction({ action: 'service', service: id, op }, delay);
+}
+
+function delRoute(header) {
+  if (!confirm(`Remover a rota ${header} do Caddyfile?`)) return;
+  doAction({ action: 'caddy_del', header }, 2500);
+}
+
+function confirmReboot() {
+  if (confirm('Tem certeza que deseja REINICIAR o Moto G8 agora?')) {
+    doAction({ action: 'reboot' }, 15000);
+  }
+}
+
+document.getElementById('caddy-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const host = document.getElementById('in-host').value.trim();
+  const target = document.getElementById('in-target').value.trim();
+  const ok = await doAction({ action: 'caddy_add', host, target }, 2500);
+  if (ok) {
+    document.getElementById('in-host').value = '';
+    document.getElementById('in-target').value = '';
+  }
+};
+
+async function openLogs(id, label) {
+  currentLogSvc = id;
+  document.getElementById('log-title').textContent = `Logs — ${label} (${id})`;
+  document.getElementById('log-modal').classList.add('open');
+  await reloadLogs();
+}
+
+async function reloadLogs() {
+  if (!currentLogSvc) return;
+  const pre = document.getElementById('log-body');
+  pre.textContent = 'Carregando logs...';
+  try {
+    const r = await fetch(`/api/ctl/logs?service=${encodeURIComponent(currentLogSvc)}&lines=100`).then(x => x.json());
+    pre.textContent = r.lines || r.error || '(vazio)';
+    pre.scrollTop = pre.scrollHeight;
+  } catch (e) {
+    pre.textContent = 'Erro ao buscar logs: ' + e.message;
+  }
+}
+
+function closeLogs() {
+  document.getElementById('log-modal').classList.remove('open');
+  currentLogSvc = null;
+}
+
+document.getElementById('btn-refresh').onclick = loadStatus;
+loadStatus();
+setInterval(loadStatus, 10000);
+</script>
+</body>
+</html>
