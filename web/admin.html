@@ -10,7 +10,7 @@
     --txt:#F8FAFC; --muted:#94A3B8; --acc:#38BDF8; --ok:#22C55E; --warn:#F59E0B; --err:#EF4444;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,sans-serif; padding:14px; max-width:1100px; margin:0 auto; }
+  body { background:var(--bg); color:var(--txt); font-family:system-ui,-apple-system,sans-serif; padding:14px; max-width:1120px; margin:0 auto; }
   header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
   h1 { font-size:18px; font-weight:800; letter-spacing:.5px; display:flex; align-items:center; gap:8px; }
   .nav { display:flex; gap:8px; flex-wrap:wrap; }
@@ -30,13 +30,37 @@
   .card-hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
   .card-title { font-size:12px; font-weight:800; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
 
-  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
+    /* Acesso Rápido */
+  .links-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:8px; }
+  .link-card {
+    background:var(--box); border:1px solid var(--border); border-radius:11px;
+    padding:10px 12px; text-decoration:none; color:var(--txt);
+    display:flex; flex-direction:column; gap:3px; transition:border-color .15s, transform .1s;
+  }
+  .link-card:hover { border-color:var(--acc); transform:translateY(-1px); }
+  .link-top { font-size:13.5px; font-weight:700; display:flex; align-items:center; gap:7px; }
+  .link-url { font-size:11px; color:var(--muted); font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
   .stat { background:var(--box); border:1px solid var(--border); border-radius:12px; padding:10px; }
   .stat-k { font-size:10px; color:var(--muted); font-weight:700; letter-spacing:.8px; }
   .stat-v { font-size:18px; font-weight:800; font-family:monospace; margin-top:3px; }
   .sys-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
   .git-pill { font-size:11.5px; color:var(--muted); font-family:monospace; background:var(--box); border:1px solid var(--border); padding:5px 10px; border-radius:8px; }
 
+  /* Rede & Câmeras */
+  .net-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin-bottom:10px; }
+  .net-box { background:var(--box); border:1px solid var(--border); border-radius:11px; padding:10px 12px; display:flex; flex-direction:column; gap:3px; }
+  .net-val { font-family:monospace; font-size:14px; font-weight:700; display:flex; align-items:center; gap:7px; }
+  .cam-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; }
+  .cam-pill { background:var(--box); border:1px solid var(--border); border-radius:10px; padding:8px 11px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cam-left { display:flex; align-items:center; gap:8px; }
+  .cam-name { font-size:13px; font-weight:700; }
+  .cam-ip { font-size:11px; color:var(--muted); font-family:monospace; }
+  .cam-ms { font-size:11px; font-family:monospace; font-weight:700; color:#4ADE80; }
+  .cam-ms.off { color:#F87171; }
+
+  /* Serviços */
   .svc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; }
   .svc { background:var(--box); border:1px solid var(--border); border-radius:12px; padding:11px 12px; display:flex; flex-direction:column; gap:10px; }
   .svc-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -50,6 +74,15 @@
   .svc-btns { display:flex; gap:6px; flex-wrap:wrap; }
   .svc-btns button { padding:5px 9px; font-size:12px; }
 
+  /* Processos & Cache */
+  .proc-tbl { width:100%; border-collapse:collapse; font-family:monospace; font-size:12.5px; margin-bottom:10px; }
+  .proc-tbl th { text-align:left; font-size:10px; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--border); text-transform:uppercase; }
+  .proc-tbl td { padding:7px 8px; border-bottom:1px solid rgba(30,41,59,.55); }
+  .proc-tbl tr:last-child td { border-bottom:none; }
+  .num { text-align:right; }
+  .cache-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:9px 12px; font-size:12.5px; }
+
+  /* Caddy */
   .route-list { display:flex; flex-direction:column; gap:7px; margin-bottom:12px; }
   .route-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:var(--box); border:1px solid var(--border); border-radius:10px; padding:9px 12px; }
   .route-info { font-family:monospace; font-size:13px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -57,12 +90,19 @@
   .route-arrow { color:var(--muted); }
   .prot { font-size:10px; font-family:monospace; background:#1E293B; color:var(--muted); padding:2px 7px; border-radius:99px; }
 
+  /* Forms & Env */
   .add-form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   input {
     background:var(--box); color:var(--txt); border:1px solid #23304D; border-radius:9px;
-    padding:8px 10px; font-size:13px; font-family:monospace; flex:1; min-width:160px;
+    padding:8px 10px; font-size:13px; font-family:monospace; flex:1; min-width:150px;
   }
   input:focus { outline:none; border-color:var(--acc); }
+  .env-list { display:flex; flex-direction:column; gap:7px; margin-bottom:10px; }
+  .env-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .env-row .env-k { flex:0.8; min-width:140px; color:#7DD3FC; font-weight:700; }
+  .env-row .env-v { flex:1.4; min-width:160px; }
+  .env-row button { padding:7px 9px; }
+  .env-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; align-items:center; }
 
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; padding:12px; z-index:50; }
   .modal.open { display:flex; }
@@ -77,6 +117,7 @@
   }
   #toast.show { opacity:1; }
   #toast.err { border-color:var(--err); color:#FCA5A5; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
@@ -87,6 +128,14 @@
     <button class="acc" id="btn-refresh">↻ Atualizar</button>
   </div>
 </header>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Acesso Rápido</span>
+    <span style="font-size:11.5px;color:var(--muted)">Sincronizado com o Caddyfile</span>
+  </div>
+  <div class="links-grid" id="quick-links"></div>
+</section>
 
 <section class="card">
   <div class="card-hdr">
@@ -113,10 +162,48 @@
 
 <section class="card">
   <div class="card-hdr">
+    <span class="card-title">Rede, Tailscale & Câmeras</span>
+    <button class="acc" onclick="doAction({action:'duckdns_update'})">🦆 Atualizar DuckDNS</button>
+  </div>
+  <div class="net-grid">
+    <div class="net-box">
+      <div class="stat-k">IP LOCAL (WI-FI)</div>
+      <div class="net-val" id="n-local">--</div>
+    </div>
+    <div class="net-box">
+      <div class="stat-k">TAILSCALE VPN</div>
+      <div class="net-val"><span class="dot" id="n-ts-dot"></span><span id="n-ts">--</span></div>
+    </div>
+    <div class="net-box">
+      <div class="stat-k">DOMÍNIO DUCKDNS</div>
+      <div class="net-val" id="n-duck">--</div>
+    </div>
+  </div>
+  <div class="cam-grid" id="cam-grid"></div>
+</section>
+
+<section class="card">
+  <div class="card-hdr">
     <span class="card-title">Serviços (tmux)</span>
     <span style="font-size:11.5px;color:var(--muted)" id="svc-count">--</span>
   </div>
   <div class="svc-grid" id="svc-grid"></div>
+</section>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Top 5 Processos (RAM) & Cache</span>
+  </div>
+  <table class="proc-tbl">
+    <thead>
+      <tr><th>PID</th><th>Processo</th><th class="num">RAM</th><th class="num">CPU</th></tr>
+    </thead>
+    <tbody id="proc-body"></tbody>
+  </table>
+  <div class="cache-bar">
+    <span>📼 Cache de gravações (<code>cam_clips</code>): <strong id="cache-info">--</strong></span>
+    <button class="warn" onclick="doAction({action:'clear_cache'})">🧹 Limpar Cache</button>
+  </div>
 </section>
 
 <section class="card">
@@ -126,10 +213,24 @@
   </div>
   <div class="route-list" id="route-list"></div>
   <form class="add-form" id="caddy-form">
-    <input id="in-host" placeholder="subdominio.g8 (ex.: ponto.g8)" required>
-    <input id="in-target" placeholder="destino (ex.: 127.0.0.1:3333)" required>
+    <input id="in-host" placeholder="subdominio.g8 (ex.: app.g8)" required>
+    <input id="in-target" placeholder="destino (ex.: 127.0.0.1:3000)" required>
     <button type="submit" class="ok">+ Adicionar Rota</button>
   </form>
+</section>
+
+<section class="card">
+  <div class="card-hdr">
+    <span class="card-title">Variáveis de Ambiente (.env)</span>
+    <button id="btn-env-toggle" onclick="toggleEnv()">🔓 Carregar .env</button>
+  </div>
+  <div id="env-box" class="hidden">
+    <div class="env-list" id="env-list"></div>
+    <div class="env-actions">
+      <button onclick="addEnvRow()">+ Nova Variável</button>
+      <button class="ok" onclick="saveEnv()">💾 Salvar .env</button>
+    </div>
+  </div>
 </section>
 
 <div class="modal" id="log-modal">
@@ -150,13 +251,54 @@
 <script>
 let toastTimer = null;
 let currentLogSvc = null;
+let envLoaded = false;
+
+function renderQuickLinks(routes, net) {
+  const presets = {
+    'adguard.g8':   { icon: '🛡️', name: 'AdGuard Home' },
+    'automacao.g8': { icon: '🔴', name: 'Node-RED' },
+    '9router.g8':   { icon: '🤖', name: '9Router' },
+    'monitor.g8':   { icon: '📈', name: 'Monitor (htop)' },
+  };
+  const items = [];
+  const seen = new Set();
+
+  if (net && net.duckdns_domain) {
+    const url = 'https://' + net.duckdns_domain;
+    items.push({ icon: '📹', name: 'Câmeras PWA', url, label: net.duckdns_domain });
+    seen.add(url);
+  }
+  items.push({ icon: '📊', name: 'Dashboard', url: '/dash', label: '/dash' });
+
+  (routes || []).forEach(rt => {
+    const hdr = (rt.header || '').trim();
+    if (!hdr || hdr.includes('{$')) return;
+    const url = hdr.startsWith('http') ? hdr : 'http://' + hdr;
+    if (seen.has(url)) return;
+    seen.add(url);
+    const host = url.replace(/^https?:\/\//, '').replace(/\/.*$/, '').toLowerCase();
+    const p = presets[host] || { icon: '🌐', name: host.replace(/\.g8$/, '').toUpperCase() };
+    items.push({ icon: p.icon, name: p.name, url, label: host });
+  });
+
+  document.getElementById('quick-links').innerHTML = items.map(it => `
+    <a class="link-card" href="${esc(it.url)}" target="_blank" rel="noopener">
+      <span class="link-top">${it.icon} ${esc(it.name)}</span>
+      <span class="link-url">${esc(it.label)}</span>
+    </a>
+  `).join('');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
 
 function toast(msg, isErr=false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = isErr ? 'show err' : 'show';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.className = '', 4000);
+  toastTimer = setTimeout(() => el.className = '', 4500);
 }
 
 async function loadStatus() {
@@ -173,17 +315,51 @@ async function loadStatus() {
     document.getElementById('s-up').textContent = s.uptime ?? '--';
     document.getElementById('git-info').textContent = 'git: ' + (s.git || '--');
 
+    const net = r.network || {};
+    document.getElementById('n-local').textContent = net.local_ip || '--';
+    document.getElementById('n-ts-dot').className = 'dot ' + (net.tailscale_online ? 'on' : '');
+    document.getElementById('n-ts').textContent = net.tailscale_ip || 'OFFLINE';
+    document.getElementById('n-duck').textContent = net.duckdns_domain || '--';
+
+    const cams = r.cameras || [];
+    document.getElementById('cam-grid').innerHTML = cams.map(c => `
+      <div class="cam-pill">
+        <div class="cam-left">
+          <span class="dot ${c.online ? 'on' : ''}"></span>
+          <div>
+            <div class="cam-name">${esc(c.name)}</div>
+            <div class="cam-ip">${esc(c.ip)}</div>
+          </div>
+        </div>
+        <span class="cam-ms ${c.online ? '' : 'off'}">${c.online ? c.ms + ' ms' : 'OFF'}</span>
+      </div>
+    `).join('');
+
+    const procs = r.top_procs || [];
+    document.getElementById('proc-body').innerHTML = procs.length
+      ? procs.map(p => `
+          <tr>
+            <td>${p.pid}</td>
+            <td>${esc(p.name)}</td>
+            <td class="num">${p.ram_mb.toFixed(1)} MB</td>
+            <td class="num">${esc(p.cpu)}%</td>
+          </tr>
+        `).join('')
+      : '<tr><td colspan="4" style="color:var(--muted)">Sem dados de processos</td></tr>';
+
+    const cache = r.cache || { files: 0, size_mb: 0 };
+    document.getElementById('cache-info').textContent = `${cache.files} clipe(s) • ${cache.size_mb} MB`;
+
     const svcs = r.services || [];
     const onCount = svcs.filter(x => x.running).length;
     document.getElementById('svc-count').textContent = `${onCount}/${svcs.length} online`;
 
-    const grid = document.getElementById('svc-grid');
-    grid.innerHTML = svcs.map(sv => `
+    document.getElementById('svc-grid').innerHTML = svcs.map(sv => `
       <div class="svc">
         <div class="svc-top">
           <div>
-            <div class="svc-name"><span class="dot ${sv.running ? 'on' : ''}"></span>${sv.label}</div>
-            <div class="svc-desc">${sv.desc}</div>
+            <div class="svc-name"><span class="dot ${sv.running ? 'on' : ''}"></span>${esc(sv.label)}</div>
+            <div class="svc-desc">${esc(sv.desc)}</div>
           </div>
           <span class="tag ${sv.running ? 'on' : 'off'}">${sv.running ? 'ONLINE' : 'PARADO'}</span>
         </div>
@@ -191,20 +367,21 @@ async function loadStatus() {
           ${!sv.running ? `<button class="ok" onclick="svcOp('${sv.id}','start')">▶ Iniciar</button>` : ''}
           <button class="warn" onclick="svcOp('${sv.id}','restart')">↻ Reiniciar</button>
           ${sv.running && sv.allow_stop ? `<button class="err" onclick="svcOp('${sv.id}','stop')">■ Parar</button>` : ''}
-          <button onclick="openLogs('${sv.id}','${sv.label}')">📄 Logs</button>
+          <button onclick="openLogs('${sv.id}','${esc(sv.label)}')">📄 Logs</button>
         </div>
       </div>
     `).join('');
 
-    const rlist = document.getElementById('route-list');
-    rlist.innerHTML = (r.caddy || []).map(rt => {
-      const link = rt.header.startsWith('http') ? `<a href="${rt.header}" target="_blank">${rt.header}</a>` : `<strong>${rt.header}</strong>`;
+    document.getElementById('route-list').innerHTML = (r.caddy || []).map(rt => {
+      const link = rt.header.startsWith('http')
+        ? `<a href="${esc(rt.header)}" target="_blank">${esc(rt.header)}</a>`
+        : `<strong>${esc(rt.header)}</strong>`;
       return `
         <div class="route-row">
           <div class="route-info">
             ${link}
             <span class="route-arrow">→</span>
-            <span>${rt.target || '(custom)'}</span>
+            <span>${esc(rt.target || '(custom)')}</span>
           </div>
           <div>
             ${rt.protected
@@ -214,6 +391,7 @@ async function loadStatus() {
         </div>
       `;
     }).join('');
+    renderQuickLinks(r.caddy || [], net);
   } catch (e) {
     toast('Erro ao carregar: ' + e.message, true);
   }
@@ -269,6 +447,65 @@ document.getElementById('caddy-form').onsubmit = async (e) => {
   }
 };
 
+// --- Editor .env ---
+function renderEnvRow(key='', value='', secret=false) {
+  const row = document.createElement('div');
+  row.className = 'env-row';
+  row.innerHTML = `
+    <input class="env-k" placeholder="CHAVE" value="${esc(key)}">
+    <input class="env-v" type="${secret ? 'password' : 'text'}" placeholder="valor" value="${esc(value)}">
+    <button type="button" title="Mostrar/Ocultar" onclick="const i=this.previousElementSibling; i.type = i.type==='password'?'text':'password'">👁</button>
+    <button type="button" class="err" title="Remover" onclick="this.parentElement.remove()">✕</button>
+  `;
+  return row;
+}
+
+function addEnvRow() {
+  document.getElementById('env-list').appendChild(renderEnvRow('', '', false));
+}
+
+async function toggleEnv() {
+  const box = document.getElementById('env-box');
+  const btn = document.getElementById('btn-env-toggle');
+  if (!box.classList.contains('hidden')) {
+    box.classList.add('hidden');
+    btn.textContent = '🔓 Carregar .env';
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/ctl/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'env_get' }),
+    }).then(x => x.json());
+    if (!r.ok) {
+      toast(r.error || 'Erro ao ler .env', true);
+      return;
+    }
+    const list = document.getElementById('env-list');
+    list.innerHTML = '';
+    (r.items || []).forEach(it => list.appendChild(renderEnvRow(it.key, it.value, it.secret)));
+    box.classList.remove('hidden');
+    btn.textContent = '🔒 Ocultar .env';
+    envLoaded = true;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveEnv() {
+  const items = [];
+  document.querySelectorAll('#env-list .env-row').forEach(row => {
+    const k = row.querySelector('.env-k').value.trim();
+    const v = row.querySelector('.env-v').value;
+    if (k) items.push({ key: k, value: v });
+  });
+  if (!confirm(`Salvar ${items.length} variáveis no .env? (Backup salvo em .env.bak)`)) return;
+  await doAction({ action: 'env_set', items }, 1500);
+}
+
+// --- Logs ---
 async function openLogs(id, label) {
   currentLogSvc = id;
   document.getElementById('log-title').textContent = `Logs — ${label} (${id})`;
