@@ -16,3 +16,4 @@ for s in adguard caddy monitor nodered 9router camera camhub; do
 done
 
 echo "💤 Servidor totalmente parado."
+tmux kill-session -t smalltv 2>/dev/null

@@ -44,3 +44,4 @@ tmux send-keys -t camhub "python3 $REPO/services/cam-hub.py" C-m
 echo "✅ Hub de Câmeras iniciado na porta 8090."
 
 echo "🎉 Todos os serviços iniciados! Use 'tmux ls' para conferir."
+tmux new-session -d -s smalltv "python3 ~/g8-server/services/smalltv-push.py"
